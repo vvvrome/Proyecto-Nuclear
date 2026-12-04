@@ -1,841 +1,1032 @@
 # Proyecto Nuclear
 
-Simulador web de una planta nuclear desarrollado como proyecto de TFG para **ASIR + Física**.
+Plataforma de simulación y monitorización de una planta nuclear desarrollada como proyecto académico para **ASIR**, con orientación hacia su futura aplicación en **Física, ingeniería nuclear, inteligencia artificial, simulación científica y visualización 3D**.
 
-El proyecto combina una simulación simplificada de la dinámica de un reactor nuclear con una infraestructura de servidor Linux, base de datos, aplicación web y medidas de administración y seguridad propias de un entorno ASIR.
+El proyecto combina una arquitectura web, una base de datos, modelos simplificados de dinámica de reactor, simulaciones neutrónicas mediante **OpenMC**, telemetría, control del reactor y una interfaz de monitorización.
+
+La arquitectura está diseñada para poder evolucionar posteriormente hacia una plataforma más completa que incorpore un **asistente inteligente basado en Jarvis/OpenJarvis** y una **visualización 3D desarrollada en C++**.
 
 ---
 
-## 1. Descripción
+## Objetivos
 
-El objetivo del proyecto es desarrollar una plataforma capaz de representar el comportamiento simplificado de una planta nuclear y permitir al usuario interactuar con diferentes parámetros de operación.
+El objetivo principal es construir progresivamente un entorno de simulación que permita:
 
-La aplicación integra:
+- Modelar el comportamiento simplificado de un reactor nuclear.
+- Utilizar **OpenMC** para obtener información neutrónica y parámetros de criticidad.
+- Simular la evolución temporal de la potencia, temperatura y población neutrónica.
+- Modelar la reactividad del reactor y sus diferentes componentes.
+- Implementar un sistema básico de control de potencia.
+- Registrar telemetría de la simulación.
+- Persistir ejecuciones y resultados en MySQL.
+- Monitorizar el reactor mediante una interfaz web.
+- Aplicar principios de administración de sistemas y seguridad.
+- Preparar una arquitectura que permita integrar inteligencia artificial.
+- Preparar una futura visualización 3D del reactor.
+- Utilizar el proyecto como base para profundizar posteriormente en física nuclear, programación científica y simulación computacional.
 
-- Simulación neutrónica mediante **OpenMC**.
-- Modelo simplificado de cinética puntual del reactor.
+---
+
+# Arquitectura general
+
+Actualmente el proyecto está organizado en varias capas:
+
+```text
+                    ┌──────────────────────────┐
+                    │       Navegador Web      │
+                    └────────────┬─────────────┘
+                                 │
+                                 ▼
+                    ┌──────────────────────────┐
+                    │        Nginx             │
+                    │      Reverse Proxy       │
+                    └────────────┬─────────────┘
+                                 │
+                                 ▼
+                    ┌──────────────────────────┐
+                    │ Flask + Gunicorn          │
+                    │ Aplicación web            │
+                    └────────────┬─────────────┘
+                                 │
+              ┌──────────────────┼──────────────────┐
+              │                  │                  │
+              ▼                  ▼                  ▼
+       Reactor Dynamics      Telemetría        OpenMC
+              │                  │                  │
+              ▼                  ▼                  ▼
+       Modelos térmicos       Dashboard       Reactividad
+              │                  │                  │
+              └──────────────────┼──────────────────┘
+                                 │
+                                 ▼
+                    ┌──────────────────────────┐
+                    │         MySQL             │
+                    │ Persistencia de datos     │
+                    └──────────────────────────┘
+```
+
+La arquitectura está pensada para que los diferentes componentes puedan evolucionar de forma independiente.
+
+---
+
+# Estado actual
+
+El proyecto se encuentra en desarrollo activo.
+
+Actualmente se dispone de una primera versión funcional de la plataforma con:
+
+- Aplicación web Flask.
+- Servidor Gunicorn.
+- Nginx como reverse proxy.
+- Base de datos MySQL.
+- Sistema de persistencia de simulaciones.
+- Sistema de telemetría.
+- Modelo de reactor.
 - Modelo térmico.
-- Modelo del ciclo de potencia.
-- Telemetría de la simulación.
-- Gestión de incidentes y estados de seguridad.
-- Persistencia de datos mediante **MySQL**.
-- Aplicación web desarrollada con **Flask**.
-- Servidor de aplicación **Gunicorn**.
-- Gestión del servicio mediante **systemd**.
-- Administración de un servidor **Ubuntu Server**.
-- Configuración de red y firewall mediante **UFW**.
-- Pruebas automatizadas.
+- Dinámica neutrónica mediante cinética puntual.
+- Retroalimentación térmica.
+- Modelo de reactividad basado en OpenMC.
+- Control automático de potencia.
+- SCRAM.
+- Dashboard de monitorización.
+- Gráficas temporales.
+- Integración de resultados OpenMC.
+- Sistema de tests automatizados.
+- Configuración de producción mediante `systemd`.
+- Firewall mediante UFW.
+- Acceso SSH protegido mediante claves.
+- Separación entre usuario de aplicación y usuario de pruebas de MySQL.
 
-El proyecto se está desarrollando además con una orientación específica hacia los módulos de **ASIR**, de forma que la infraestructura necesaria para ejecutar la aplicación forme parte del propio TFG.
-
----
-
-# 2. Arquitectura general
-
-La arquitectura actual puede resumirse de la siguiente forma:
-
-```text
-                         ┌─────────────────────┐
-                         │     Usuario         │
-                         │   Navegador web     │
-                         └──────────┬──────────┘
-                                    │
-                                    │ HTTP :5000
-                                    ▼
-                         ┌─────────────────────┐
-                         │      Gunicorn       │
-                         │    1 worker         │
-                         └──────────┬──────────┘
-                                    │
-                                    ▼
-                         ┌─────────────────────┐
-                         │       Flask         │
-                         │      Dashboard      │
-                         └──────────┬──────────┘
-                                    │
-                   ┌────────────────┼────────────────┐
-                   │                │                │
-                   ▼                ▼                ▼
-          ┌────────────────┐ ┌──────────────┐ ┌──────────────┐
-          │ PlantSimulation│ │   OpenMC     │ │    MySQL     │
-          │                │ │              │ │              │
-          │ Reactor        │ │ Neutronics   │ │ Simulations  │
-          │ Thermal        │ │ Statepoints  │ │ Telemetry    │
-          │ Power cycle    │ │              │ │ Incidents    │
-          └────────────────┘ └──────────────┘ └──────────────┘
-```
-
-La aplicación se ejecuta actualmente como un servicio `systemd` denominado:
-
-```text
-nuclear-sim.service
-```
+La versión actual constituye la base sobre la que se desarrollarán las siguientes fases del proyecto.
 
 ---
 
-# 3. Tecnologías
+# Simulación nuclear
 
-## Software
+## Reactor
 
-- Ubuntu Server
-- Python 3.12+
-- OpenMC 0.16.0
-- Flask
-- Gunicorn
-- MySQL
-- systemd
-- UFW
-- Git / GitHub
+El reactor dispone actualmente de un modelo simplificado que permite representar:
 
-## Librerías principales
-
-- NumPy
-- SciPy
-- Matplotlib
-- Pandas
-- MySQL Connector/Python
-- Flask
-- Pytest
-
----
-
-# 4. Estructura del proyecto
-
-La aplicación utiliza una estructura basada en paquetes Python dentro de `src/`:
-
-```text
-Proyecto-Nuclear/
-├── src/
-│   └── nuclear_sim/
-│       ├── database/
-│       ├── incidents/
-│       ├── plant/
-│       ├── reactor/
-│       ├── telemetry/
-│       ├── thermal/
-│       ├── web/
-│       └── ...
-│
-├── tests/
-├── data/
-├── pyproject.toml
-├── README.md
-└── ...
-```
-
-La separación por módulos permite mantener independientes la simulación física, la persistencia de datos, la telemetría y la aplicación web.
-
----
-
-# 5. Simulación nuclear
-
-## OpenMC
-
-OpenMC se utiliza para realizar los cálculos neutrónicos del modelo.
-
-Actualmente se dispone de un modelo simplificado de un elemento de combustible tipo PWR que incluye:
-
-- Combustible UO₂.
-- Helio como material del gap.
-- Zircaloy-4 como revestimiento.
-- Agua ligera como moderador/refrigerante.
-
-Los materiales y parámetros principales se encuentran dentro del paquete:
-
-```text
-src/nuclear_sim/reactor/
-```
-
-La simulación genera un `statepoint` de OpenMC que posteriormente se procesa para obtener información como:
-
-- `keff`
-- desviación estándar de `keff`
-- número de batches
-- número de partículas
-
-Los resultados de OpenMC pueden almacenarse asociados a una ejecución concreta de la simulación.
-
-> **Nota:** el modelo neutrónico actual es un modelo simplificado orientado al desarrollo académico del proyecto. No pretende representar con precisión una central nuclear comercial completa.
-
----
-
-# 6. Dinámica del reactor
-
-La simulación incorpora un modelo simplificado de dinámica del reactor basado en:
-
-- Potencia del reactor.
-- Reactividad.
+- Potencia térmica.
 - Temperatura.
-- Retroalimentación por temperatura.
-- Calor eliminado.
+- Estado operativo.
+- Potencia eléctrica.
+- Potencia auxiliar.
+- Potencia eléctrica neta.
+- Población neutrónica.
+- Reactividad.
+
+La potencia nominal utilizada actualmente como referencia es:
+
+```text
+3000 MW
+```
+
+El modelo no pretende representar una central nuclear comercial completa, sino proporcionar una plataforma académica sobre la que desarrollar progresivamente modelos más sofisticados.
+
+---
+
+# Dinámica neutrónica
+
+La dinámica del reactor utiliza un modelo de **cinética puntual**.
+
+Se consideran:
+
+- Población neutrónica.
+- Precursores de neutrones retardados.
+- Fracción efectiva de neutrones retardados.
+- Tiempo de generación neutrónica.
+- Constante de decaimiento de precursores.
 - Reactividad externa.
-- Cinética puntual.
+- Reactividad de control.
+- Reactividad térmica.
+- Reactividad procedente del modelo OpenMC.
 
-El usuario puede modificar desde el dashboard parámetros como:
+La integración temporal utiliza un esquema RK4 con subdivisión adaptativa para mantener pasos suficientemente pequeños en la resolución de la dinámica neutrónica.
+
+---
+
+# Reactividad
+
+La reactividad total del modelo se construye a partir de diferentes componentes:
 
 ```text
-dt_s
-heat_removed_mw
+ρ_total =
+    ρ_externa
+  + ρ_control
+  + ρ_OpenMC
+  + ρ_térmica
+```
+
+Esto permite observar individualmente qué mecanismo está afectando al comportamiento del reactor.
+
+El dashboard representa actualmente:
+
+- Reactividad externa.
+- Reactividad de control.
+- Reactividad OpenMC.
+- Reactividad térmica.
+- Reactividad total.
+
+---
+
+# OpenMC
+
+**OpenMC** se utiliza como componente de simulación neutrónica.
+
+Actualmente se dispone de un modelo simplificado de un pin de combustible tipo PWR.
+
+La configuración incluye, entre otros parámetros:
+
+- Enriquecimiento de U-235.
+- Temperatura del combustible.
+- Temperatura del refrigerante.
+- Densidad del refrigerante.
+- Helio.
+- Material de revestimiento.
+
+Se utilizan resultados de referencia de OpenMC para construir el modelo de reactividad utilizado por la dinámica del reactor.
+
+Como referencia actual:
+
+```text
+Enriquecimiento U-235: 4.0 %
+
+k-effective de referencia:
+≈ 1.309444
+```
+
+También se han estudiado diferentes enriquecimientos para caracterizar el comportamiento del modelo.
+
+Los resultados de OpenMC pueden almacenarse en la base de datos y visualizarse desde el dashboard.
+
+---
+
+# Control del reactor
+
+El proyecto incorpora un controlador proporcional para modificar la potencia del reactor.
+
+Actualmente se utiliza como candidato de referencia:
+
+```text
+Kp = 0.002
+```
+
+El controlador ha sido probado tanto en cambios descendentes como ascendentes de potencia.
+
+Las pruebas realizadas han mostrado:
+
+- Respuesta estable.
+- Convergencia hacia la consigna.
+- Ausencia de oscilaciones sostenidas.
+- Ausencia de sobreimpulsos significativos.
+- Comportamiento correcto tanto al reducir como al aumentar potencia.
+
+Por ejemplo, en una prueba bidireccional:
+
+```text
+100 % → 75 %
+```
+
+el sistema converge hacia aproximadamente:
+
+```text
+2250 MW
+```
+
+y posteriormente:
+
+```text
+75 % → 100 %
+```
+
+converge nuevamente hacia aproximadamente:
+
+```text
+3000 MW
+```
+
+Este controlador se considera actualmente adecuado como solución provisional para la V1.0.
+
+En futuras versiones podrá sustituirse o ampliarse por controladores más avanzados, como:
+
+- PI.
+- PID.
+- Control predictivo.
+- Control basado en modelos.
+- Control supervisado mediante inteligencia artificial.
+
+---
+
+# SCRAM
+
+El sistema incorpora un mecanismo de **SCRAM** para realizar una parada rápida del reactor.
+
+Cuando se activa:
+
+```text
+SCRAM
+```
+
+el reactor pasa al estado:
+
+```text
+shutdown
+```
+
+y la potencia del reactor se reduce a cero dentro del modelo de simulación.
+
+El mecanismo dispone además de pruebas automatizadas.
+
+---
+
+# Modelo térmico
+
+El reactor dispone de un modelo térmico simplificado.
+
+Actualmente se consideran:
+
+- Temperatura del reactor.
+- Capacidad térmica.
+- Potencia térmica generada.
+- Calor retirado.
+- Transferencia de calor.
+- Temperatura de salida del refrigerante.
+
+El modelo térmico está desacoplado de determinados parámetros de OpenMC para evitar contabilizar dos veces algunos efectos de temperatura.
+
+Esto permite estudiar posteriormente con mayor precisión la retroalimentación:
+
+```text
+Potencia
+   ↓
+Temperatura
+   ↓
+Reactividad
+   ↓
+Dinámica neutrónica
+   ↓
+Potencia
+```
+
+---
+
+# Ciclo térmico
+
+La plataforma dispone también de una representación simplificada del ciclo de potencia:
+
+```text
+Reactor
+   ↓
+Refrigerante
+   ↓
+Generador de vapor
+   ↓
+Turbina
+   ↓
+Generador eléctrico
+   ↓
+Electricidad
+   ↓
+Condensador
+   ↓
+Bombas
+   └──────────────→ ciclo
+```
+
+Actualmente se modelan componentes como:
+
+- Refrigerante.
+- Transferencia de calor.
+- Generador de vapor.
+- Turbina.
+- Generador eléctrico.
+- Condensador.
+- Bombas.
+
+Estos modelos son simplificados y están destinados principalmente a la simulación académica y a la evolución futura del proyecto.
+
+---
+
+# Telemetría
+
+Cada paso de simulación puede generar un conjunto de lecturas de telemetría.
+
+Actualmente se registran **22 variables** por lectura, incluyendo:
+
+```text
+reactor_power
+reactor_temperature
+electrical_power
+auxiliary_power
+net_electrical_power
+
 external_reactivity
+control_reactivity
+openmc_reactivity
+temperature_reactivity
+total_reactivity
+
+neutron_population
+
+transferred_power
+lost_thermal_power
+useful_thermal_power
+coolant_outlet_temperature
+
+steam_power
+mechanical_power
+turbine_speed
+
+rejected_heat
+condensed_heat
+condenser_outlet_temperature
+pump_hydraulic_power
 ```
 
-Por ejemplo, una reactividad positiva produce un aumento de potencia, mientras que una reactividad negativa produce una reducción.
-
-El sistema también permite reiniciar la simulación desde la interfaz web.
-
----
-
-# 7. Modelo térmico
-
-El modelo térmico utiliza una temperatura inicial de:
-
-```text
-573.15 K
-```
-
-y una capacidad térmica definida en el modelo.
-
-La evolución de la temperatura depende de la relación entre:
-
-```text
-potencia térmica generada
-        -
-calor eliminado
-```
-
-El modelo incluye además retroalimentación de temperatura sobre la reactividad del reactor.
-
----
-
-# 8. Dashboard web
-
-La aplicación dispone de un dashboard web desarrollado con Flask.
-
-Actualmente permite:
-
-- Consultar el estado de la simulación.
-- Ejecutar pasos de simulación.
-- Modificar la reactividad externa.
-- Modificar el calor eliminado.
-- Modificar el intervalo temporal.
-- Reiniciar la simulación.
-- Consultar resultados de OpenMC.
-- Visualizar la evolución de la potencia mediante una gráfica.
-- Consultar telemetría mediante una API interna.
-
-La interfaz mantiene los valores introducidos por el usuario después de ejecutar un paso, evitando que los parámetros vuelvan a sus valores predeterminados en cada petición.
-
----
-
-# 9. Telemetría
-
-La simulación dispone de un sistema de recopilación de telemetría.
-
-Se almacenan diferentes variables asociadas al estado de la planta, incluyendo información relacionada con:
-
-- Tiempo.
-- Potencia.
-- Reactividad.
-- Temperatura.
-- Variables térmicas.
-- Estado del reactor.
-
-La aplicación web expone la telemetría mediante:
+La telemetría puede ser consultada mediante:
 
 ```text
 GET /simulation/telemetry
 ```
 
-La información se utiliza actualmente para representar la evolución de la potencia en el dashboard.
+y se utiliza también para generar las gráficas del dashboard.
 
 ---
 
-# 10. Base de datos
+# Dashboard
 
-El proyecto utiliza **MySQL** para almacenar información persistente.
+El dashboard web permite visualizar el estado actual de la planta.
 
-La base de datos utilizada es:
+Actualmente incluye:
+
+## Estado del reactor
+
+- Estado operativo.
+- Tiempo de simulación.
+- Temperatura.
+- Población neutrónica.
+
+## Potencia
+
+- Potencia del reactor.
+- Potencia eléctrica.
+- Potencia auxiliar.
+- Potencia eléctrica neta.
+
+## Reactividad
+
+- Reactividad externa.
+- Reactividad de control.
+- Reactividad OpenMC.
+- Reactividad térmica.
+- Reactividad total.
+
+## Variables térmicas
+
+- Potencia transferida.
+- Calor perdido.
+- Potencia térmica útil.
+- Temperatura de salida del refrigerante.
+
+## OpenMC
+
+- k-effective.
+- Incertidumbre.
+- Número de batches.
+- Partículas por batch.
+- Run ID.
+- Statepoint.
+
+## Gráficas
+
+Actualmente se representan tres grupos principales:
 
 ```text
-nuclear_sim
+Potencia
+├── Potencia del reactor
+├── Potencia eléctrica
+└── Potencia neta
+
+Reactividad
+├── Externa
+├── Control
+├── OpenMC
+├── Térmica
+└── Total
+
+Estado neutrónico y térmico
+├── Población neutrónica
+└── Temperatura
 ```
 
-Entre las tablas utilizadas se encuentran:
-
-```text
-simulation_runs
-telemetry_readings
-incidents
-openmc_results
-```
-
-## `simulation_runs`
-
-Registra las ejecuciones de la simulación.
-
-Incluye información como:
-
-- Identificador.
-- Fecha de inicio.
-- Fecha de finalización.
-- Descripción.
-- Potencia inicial.
-- Estado.
-
-## `telemetry_readings`
-
-Almacena las lecturas de telemetría asociadas a una ejecución.
-
-## `incidents`
-
-Permite registrar incidentes de la simulación.
-
-## `openmc_results`
-
-Almacena los resultados de OpenMC asociados a una ejecución:
-
-- Ruta del statepoint.
-- `keff`.
-- Desviación estándar.
-- Batches.
-- Partículas.
-- Fecha de creación.
-
-Los resultados de OpenMC están relacionados con `simulation_runs` mediante una clave foránea.
+Las gráficas utilizan Chart.js.
 
 ---
 
-# 11. Configuración de la base de datos
+# Base de datos
 
-La aplicación no contiene directamente las credenciales de MySQL dentro del código.
+La aplicación utiliza MySQL para almacenar información de las simulaciones.
 
-La configuración se obtiene mediante variables de entorno:
+Entre las estructuras existentes se encuentran:
 
-```text
-MYSQL_HOST
-MYSQL_PORT
-MYSQL_USER
-MYSQL_DATABASE
-MYSQL_PASSWORD
-```
+- `simulation_runs`
+- `telemetry_readings`
+- `incidents`
+- `openmc_results`
 
-Estas variables se almacenan en un archivo externo:
+También existen elementos de base de datos como:
 
-```text
-~/.nuclear_sim_env
-```
+- Vista `v_simulation_summary`.
+- Procedimiento almacenado `sp_simulation_report`.
 
-El archivo está protegido mediante permisos restrictivos para que únicamente su propietario pueda leerlo y modificarlo.
+La aplicación utiliza diferentes credenciales según el entorno.
 
-El servicio `systemd` utiliza este archivo mediante:
+El usuario de producción dispone únicamente de los permisos necesarios para ejecutar la aplicación.
 
-```text
-EnvironmentFile=/home/vvvrome/.nuclear_sim_env
-```
-
-Esto permite separar las credenciales de la aplicación y evitar almacenarlas directamente en el código fuente.
+Se evita proporcionar permisos innecesarios como `DELETE` al usuario de aplicación.
 
 ---
 
-# 12. Servicio systemd
+# Seguridad
 
-La aplicación se ejecuta como un servicio de sistema:
+La infraestructura se ha diseñado teniendo en cuenta principios básicos de seguridad.
 
-```text
-nuclear-sim.service
-```
+Actualmente se utilizan:
 
-El servicio utiliza Gunicorn como servidor de aplicación.
-
-Características actuales:
-
-```text
-User=vvvrome
-Group=vvvrome
-Workers=1
-Bind=0.0.0.0:5000
-Restart=on-failure
-RestartSec=5
-```
-
-El servicio está configurado para iniciarse automáticamente con el sistema:
-
-```text
-WantedBy=multi-user.target
-```
-
-También existe una dependencia con MySQL y la red.
-
-El uso de un único worker se mantiene actualmente porque el estado de la simulación se encuentra en memoria. Utilizar varios workers sin implementar un mecanismo de estado compartido podría generar diferentes estados de simulación entre procesos.
-
----
-
-# 13. Recuperación automática
-
-El servicio está configurado con:
-
-```text
-Restart=on-failure
-RestartSec=5
-```
-
-Se realizó una prueba controlada terminando el proceso principal de Gunicorn.
-
-El comportamiento observado fue:
-
-```text
-Proceso principal
-      ↓
-SIGKILL
-      ↓
-systemd detecta el fallo
-      ↓
-servicio marcado como fallido
-      ↓
-reinicio automático
-      ↓
-nuevo proceso Gunicorn
-      ↓
-servicio activo
-      ↓
-HTTP 200 OK
-```
-
-Esto demuestra la capacidad básica de recuperación automática del servicio.
-
----
-
-# 14. Red
-
-El servidor utiliza actualmente la interfaz:
-
-```text
-ens33
-```
-
-con una dirección IPv4 dentro de la red:
-
-```text
-192.168.176.0/24
-```
-
-La aplicación está disponible actualmente mediante:
-
-```text
-http://192.168.176.133:5000/
-```
-
-Los servicios principales identificados son:
-
-```text
-22/tcp      SSH
-3306/tcp    MySQL
-5000/tcp    Gunicorn
-```
-
-MySQL está configurado para escuchar únicamente en:
-
-```text
-127.0.0.1:3306
-```
-
-por lo que la base de datos no está directamente expuesta a la red.
-
----
-
-# 15. Firewall
-
-El servidor utiliza **UFW**.
-
-La política actual es:
-
-```text
-Default: deny incoming
-Default: allow outgoing
-```
-
-Las reglas de entrada actuales permiten:
-
-```text
-22/tcp    desde 192.168.176.0/24
-5000/tcp  desde 192.168.176.0/24
-```
-
-De esta forma, el acceso SSH y la aplicación web están limitados a la red utilizada para el proyecto.
-
-El funcionamiento se comprobó desde el equipo cliente después de activar el firewall.
-
----
-
-# 16. Recursos del servidor
-
-La máquina virtual utilizada para el proyecto dispone actualmente de:
-
-```text
-CPU:       4 núcleos
-RAM:       7.2 GiB
-Swap:      4 GiB
-Disco:     146 GB
-```
-
-En una medición realizada durante el desarrollo:
-
-```text
-RAM disponible: 6.1 GiB
-Disco utilizado: 63 GB
-Disco disponible: 76 GB
-Swap utilizada: 0 B
-```
-
-Estos datos servirán posteriormente como línea base para estudiar el consumo de recursos de la aplicación y de las simulaciones OpenMC.
-
----
-
-# 17. Pruebas
-
-El proyecto dispone de una batería de pruebas automatizadas mediante **Pytest**.
-
-Actualmente:
-
-```text
-591 tests passed
-```
-
-Las pruebas cubren diferentes partes del sistema, incluyendo:
-
-- Modelos físicos.
-- Dinámica del reactor.
-- Modelo térmico.
-- Telemetría.
-- Persistencia en MySQL.
-- Resultados OpenMC.
-- Integración de diferentes componentes.
-
-Además de las pruebas automatizadas, se han realizado pruebas manuales de:
-
-- Ejecución de OpenMC.
-- Persistencia de resultados.
-- Funcionamiento del dashboard.
-- Reinicio de la simulación.
-- Recuperación automática del servicio.
-- Acceso HTTP.
-- Acceso SSH.
-- Funcionamiento del firewall.
-
----
-
-# 18. ASIR
-
-El proyecto está diseñado para integrar diferentes contenidos del ciclo de **Administración de Sistemas Informáticos en Red**.
-
-## ASO
-
-Trabajo realizado o en desarrollo:
-
-- Administración de Ubuntu Server.
-- Usuarios y grupos.
-- Permisos.
-- Procesos.
-- systemd.
-- Gunicorn.
-- Variables de entorno.
-- Logs.
-- Monitorización de recursos.
-- Recuperación automática de servicios.
-
-## SRI
-
-Trabajo realizado o en desarrollo:
-
-- Configuración de red.
-- Direccionamiento IPv4.
-- SSH.
-- Identificación de puertos.
+- SSH mediante claves.
+- Deshabilitación del acceso SSH mediante contraseña.
+- Protección del usuario `root`.
+- Limitación de intentos de autenticación.
 - UFW.
-- Restricción de tráfico entrante.
-- Análisis de servicios de red.
+- Nginx como reverse proxy.
+- Gunicorn escuchando únicamente en localhost.
+- MySQL separado de la exposición externa.
+- Usuario MySQL específico para la aplicación.
+- Separación entre credenciales de producción y pruebas.
+- Variables de entorno para secretos.
+- Exclusión de datos sensibles mediante `.gitignore`.
 
-## IAW
-
-Trabajo realizado o previsto:
-
-- Flask.
-- Gunicorn.
-- Aplicación web.
-- Configuración de servidor web.
-- Nginx.
-- HTTPS.
-- Publicación de la aplicación en producción.
-
-## ASGB
-
-Trabajo realizado o previsto:
-
-- MySQL.
-- Creación de base de datos.
-- Usuarios de base de datos.
-- Privilegios.
-- Integridad referencial.
-- Persistencia de simulaciones.
-- Telemetría.
-- Resultados OpenMC.
-- Copias de seguridad.
-
-## SAD
-
-Trabajo realizado o previsto:
-
-- Disponibilidad del servicio.
-- Recuperación automática.
-- Copias de seguridad.
-- Recuperación ante fallos.
-- Mantenimiento del servidor.
-- Hardening.
-
-## Sostenibilidad
-
-Trabajo previsto:
-
-- Análisis de consumo de CPU.
-- Análisis de memoria.
-- Uso de almacenamiento.
-- Optimización de simulaciones.
-- Gestión de resultados OpenMC.
-- Reducción de recursos innecesarios.
-
-## Ciberseguridad
-
-Trabajo realizado o previsto:
-
-- Firewall.
-- Restricción de servicios.
-- Protección de credenciales.
-- Ejecución de servicios sin privilegios de root.
-- Hardening de SSH.
-- Auditoría y logs.
-- Monitorización.
-- Detección de eventos.
-- Medidas de seguridad adicionales.
+La arquitectura permite continuar desarrollando posteriormente una capa de seguridad más avanzada.
 
 ---
 
-# 19. Instalación
+# Tests
 
-## Clonar el repositorio
+El proyecto dispone de una batería extensa de pruebas automatizadas.
 
-```bash
-git clone <URL_DEL_REPOSITORIO>
-cd Proyecto-Nuclear
-```
-
-## Crear el entorno
-
-El proyecto utiliza un entorno Python con OpenMC.
-
-Una vez disponible el entorno:
-
-```bash
-python --version
-openmc --version
-```
-
-## Instalar el proyecto
-
-```bash
-pip install -e .
-```
-
-Para instalar las dependencias de desarrollo:
-
-```bash
-pip install -e ".[dev]"
-```
-
----
-
-# 20. Configuración de MySQL
-
-Crear la base de datos:
-
-```sql
-CREATE DATABASE nuclear_sim;
-```
-
-Crear el usuario de aplicación y conceder únicamente los permisos necesarios.
-
-Las credenciales deben configurarse mediante variables de entorno y no deben incluirse en Git.
-
-Ejemplo conceptual:
+Actualmente se han alcanzado:
 
 ```text
-MYSQL_HOST=127.0.0.1
-MYSQL_PORT=3306
-MYSQL_USER=nuclear_sim
-MYSQL_DATABASE=nuclear_sim
-MYSQL_PASSWORD=<CONTRASEÑA>
+618 tests
 ```
 
-El archivo utilizado para estas variables debe mantenerse fuera del repositorio.
+con todos los tests pasando en la última versión validada.
 
----
+Las pruebas cubren diferentes áreas:
 
-# 21. Ejecutar las pruebas
+- Reactor.
+- Dinámica neutrónica.
+- Control del reactor.
+- SCRAM.
+- Modelo térmico.
+- Retroalimentación de temperatura.
+- Telemetría.
+- Base de datos.
+- Persistencia.
+- OpenMC.
+- API web.
+- Dashboard.
+- Rutas de Física.
+- Rutas de ASIR.
+- Gestión de archivos.
 
-Desde el entorno Python:
+Para ejecutar todos los tests:
 
 ```bash
 pytest -q
 ```
 
-El estado actual del proyecto es:
+Para comprobar problemas de whitespace en Git:
 
-```text
-591 tests passed
+```bash
+git diff --check
 ```
 
 ---
 
-# 22. Ejecutar la aplicación
+# Estructura del proyecto
 
-En desarrollo se puede ejecutar la aplicación Flask mediante el entorno Python.
-
-En el servidor de producción del proyecto se utiliza actualmente:
+La estructura principal se organiza aproximadamente de la siguiente manera:
 
 ```text
-systemd
-    ↓
+Proyecto-Nuclear/
+│
+├── src/
+│   └── nuclear_sim/
+│       │
+│       ├── database/
+│       │   ├── connection.py
+│       │   └── repository.py
+│       │
+│       ├── nuclear/
+│       │   ├── openmc_config.py
+│       │   └── openmc_reactivity.py
+│       │
+│       ├── plant/
+│       │   ├── reactor.py
+│       │   ├── reactor_dynamics.py
+│       │   ├── plant_controller.py
+│       │   └── simulation.py
+│       │
+│       ├── thermal/
+│       │   ├── thermal_model.py
+│       │   ├── coolant.py
+│       │   ├── heat_transfer.py
+│       │   ├── steam_generator.py
+│       │   ├── turbine.py
+│       │   ├── generator.py
+│       │   └── power_cycle.py
+│       │
+│       ├── telemetry/
+│       │   ├── collector.py
+│       │   └── models.py
+│       │
+│       └── web/
+│           ├── app.py
+│           ├── routes/
+│           ├── templates/
+│           └── static/
+│
+├── tests/
+│
+├── data/
+│   └── academic_files/
+│
+├── .gitignore
+└── README.md
+```
+
+Los datos nucleares y resultados generados de gran tamaño no se incluyen en el repositorio.
+
+---
+
+# Ejecución en desarrollo
+
+Activar el entorno:
+
+```bash
+conda activate openmc-env
+```
+
+Acceder al proyecto:
+
+```bash
+cd ~/Proyecto-Nuclear
+```
+
+Ejecutar los tests:
+
+```bash
+pytest -q
+```
+
+Para ejecutar la aplicación en desarrollo puede utilizarse la configuración Flask correspondiente al proyecto.
+
+En producción la aplicación se ejecuta mediante:
+
+```text
 Gunicorn
+    ↓
+Nginx
     ↓
 Flask
 ```
 
-El servicio se gestiona mediante:
-
-```bash
-sudo systemctl start nuclear-sim
-sudo systemctl stop nuclear-sim
-sudo systemctl restart nuclear-sim
-sudo systemctl status nuclear-sim
-```
-
-Para consultar los logs:
-
-```bash
-sudo journalctl -u nuclear-sim
-```
-
 ---
 
-# 23. OpenMC
+# Roadmap
 
-La ejecución de OpenMC se realiza mediante el entorno preparado para la simulación.
+El proyecto está planteado como una evolución progresiva.
 
-Los resultados generan archivos `statepoint` que son procesados posteriormente por la aplicación.
+## V1.0 · Plataforma de simulación
 
-Los archivos de datos de OpenMC y resultados generados no deben incorporarse innecesariamente al repositorio Git debido a su tamaño.
+Objetivo:
 
----
+Construir una plataforma estable de simulación y monitorización.
 
-# 24. Control de versiones
+### Estado
 
-El proyecto utiliza Git para controlar la evolución del código.
-
-Los cambios importantes se almacenan mediante commits y se sincronizan con GitHub.
-
-Ejemplo:
-
-```bash
-git status
-git add .
-git commit -m "Descripción del cambio"
-git push
-```
-
-Los archivos sensibles, credenciales y datos generados que no deben formar parte del repositorio están excluidos mediante `.gitignore`.
-
----
-
-# 25. Estado actual
-
-Actualmente el proyecto cuenta con:
-
-- [x] Modelo de materiales OpenMC.
-- [x] Geometría simplificada del reactor.
-- [x] Configuración de OpenMC.
-- [x] Ejecución de OpenMC.
-- [x] Lectura de statepoints.
-- [x] Modelo de cinética puntual.
+- [x] Arquitectura Flask.
+- [x] MySQL.
+- [x] Modelo de reactor.
 - [x] Modelo térmico.
-- [x] Modelo de ciclo de potencia.
+- [x] Dinámica neutrónica.
+- [x] Retroalimentación térmica.
+- [x] Integración OpenMC.
+- [x] Modelo de reactividad.
+- [x] Control proporcional.
+- [x] SCRAM.
 - [x] Telemetría.
-- [x] Gestión de incidentes.
-- [x] Persistencia MySQL.
-- [x] Persistencia de resultados OpenMC.
-- [x] Dashboard Flask.
-- [x] Gráfica de potencia.
-- [x] Reinicio de simulación.
-- [x] Persistencia de parámetros del formulario.
-- [x] Gunicorn.
-- [x] Servicio systemd.
-- [x] Variables de entorno protegidas.
-- [x] Logs mediante journalctl.
-- [x] Recuperación automática del servicio.
-- [x] Firewall UFW.
-- [x] Restricción de puertos.
-- [x] Pruebas automatizadas.
-- [x] 591 tests superados.
-
-### Próximos pasos
-
-- [ ] Endurecimiento de SSH.
-- [ ] Configuración de Nginx.
-- [ ] HTTPS.
-- [ ] Gestión avanzada de MySQL.
-- [ ] Sistema de copias de seguridad.
-- [ ] Recuperación y pruebas de backup.
-- [ ] Monitorización avanzada.
-- [ ] Auditoría y ciberseguridad.
-- [ ] Optimización de recursos.
-- [ ] Documentación completa del TFG.
+- [x] Dashboard.
+- [x] Gráficas.
+- [x] Persistencia.
+- [x] Tests automatizados.
+- [x] Despliegue con Gunicorn.
+- [x] Nginx.
+- [x] Seguridad básica de infraestructura.
 
 ---
 
-# 26. Objetivo final
+# V1.x · Mejora de la simulación
 
-El objetivo final del proyecto es disponer de una plataforma que combine:
+Después de estabilizar la V1.0, se podrán mejorar progresivamente los modelos.
 
-```text
-Física nuclear
-      +
-Simulación OpenMC
-      +
-Programación Python
-      +
-Base de datos
-      +
-Aplicación web
-      +
-Administración Linux
-      +
-Redes
-      +
-Seguridad
-      +
-Monitorización
-      +
-Sostenibilidad
-```
+Posibles líneas de trabajo:
 
-De esta forma, el proyecto no se limita a desarrollar una aplicación, sino que integra la aplicación con la infraestructura necesaria para desplegarla, administrarla, protegerla y mantenerla en funcionamiento.
+- [ ] Mejorar el modelo térmico.
+- [ ] Mejorar el modelo de refrigeración.
+- [ ] Incorporar más realimentaciones físicas.
+- [ ] Mejorar el modelo de combustible.
+- [ ] Incorporar más parámetros neutrónicos.
+- [ ] Mejorar la interacción OpenMC-dinámica.
+- [ ] Incorporar modelos más detallados del ciclo de potencia.
+- [ ] Mejorar el sistema de alarmas.
+- [ ] Añadir histórico avanzado de simulaciones.
+- [ ] Comparar diferentes escenarios de operación.
 
 ---
 
-## Autor
+# V2.0 · Integración de Jarvis / OpenJarvis
 
-Proyecto desarrollado como **TFG de ASIR + Física**.
+Una de las siguientes grandes fases del proyecto será la incorporación de un **asistente inteligente basado en Jarvis/OpenJarvis**.
 
-Repositorio:  https://github/vvvrome/Proyecto-Nuclear
+La intención no es simplemente añadir un chatbot al dashboard.
+
+El objetivo es crear una capa de inteligencia capaz de interactuar con la plataforma de simulación.
+
+La arquitectura prevista será aproximadamente:
 
 ```text
-GitHub: <URL_DEL_REPOSITORIO>
+                    ┌─────────────────────┐
+                    │       Usuario       │
+                    └──────────┬──────────┘
+                               │
+                               ▼
+                    ┌─────────────────────┐
+                    │   Jarvis / AI       │
+                    │ Assistant Layer     │
+                    └──────────┬──────────┘
+                               │
+                ┌──────────────┼──────────────┐
+                │              │              │
+                ▼              ▼              ▼
+           Telemetría      Simulación       Base de
+                             Reactor         datos
+                │              │              │
+                └──────────────┼──────────────┘
+                               │
+                               ▼
+                    ┌─────────────────────┐
+                    │     OpenMC          │
+                    └─────────────────────┘
 ```
+
+Jarvis podrá convertirse progresivamente en una interfaz inteligente de operación y análisis.
+
+### Funciones previstas
+
+Inicialmente:
+
+- Consultar el estado del reactor.
+- Consultar potencia.
+- Consultar temperatura.
+- Consultar reactividad.
+- Consultar telemetría.
+- Consultar resultados OpenMC.
+- Explicar el estado de la simulación.
+- Analizar tendencias.
+- Resumir incidentes.
+- Ayudar a interpretar resultados.
+
+Posteriormente:
+
+- Ejecutar simulaciones bajo condiciones controladas.
+- Modificar consignas.
+- Preparar escenarios.
+- Comparar simulaciones.
+- Detectar comportamientos anómalos.
+- Generar informes.
+- Ayudar en el análisis de resultados.
+
+---
+
+# Seguridad de Jarvis
+
+La integración de inteligencia artificial se diseñará con una separación clara entre:
+
+```text
+OBSERVAR
+   ↓
+ANALIZAR
+   ↓
+PROPONER
+   ↓
+AUTORIZAR
+   ↓
+EJECUTAR
+```
+
+El asistente no debería disponer inicialmente de acceso ilimitado al sistema.
+
+Las operaciones críticas deberán estar controladas por una capa de autorización.
+
+Especialmente:
+
+- SCRAM.
+- Cambios de consigna.
+- Cambios de reactividad.
+- Modificaciones de configuración.
+- Acceso a infraestructura.
+- Operaciones administrativas.
+- Ejecución de comandos.
+
+La IA debe actuar como una capa supervisada sobre la simulación, no como una autoridad absoluta.
+
+Esto permitirá utilizar el proyecto también como ejemplo de **IA aplicada a sistemas críticos**, manteniendo una arquitectura donde las acciones sensibles requieren validación explícita.
+
+---
+
+# V3.0 · Visualización 3D con C++
+
+Una fase posterior del proyecto será desarrollar una visualización tridimensional de la planta.
+
+El objetivo será separar:
+
+```text
+Python
+    ↓
+Simulación científica
+    ↓
+API / IPC
+    ↓
+C++
+    ↓
+Motor gráfico
+    ↓
+Visualización 3D
+```
+
+C++ se utilizará para estudiar y desarrollar:
+
+- Programación de alto rendimiento.
+- Simulación en tiempo real.
+- Gestión de memoria.
+- Renderizado.
+- Arquitecturas de software.
+- Comunicación entre procesos.
+- Visualización científica.
+
+La visualización podría representar progresivamente:
+
+- Reactor.
+- Núcleo.
+- Barras de control.
+- Circuito primario.
+- Generador de vapor.
+- Turbina.
+- Generador.
+- Condensador.
+- Sistemas auxiliares.
+
+La representación 3D se desarrollará **después de estabilizar la simulación**, evitando convertir el proyecto en una colección de tecnologías interesantes que ninguna funciona del todo. Una tradición humana bastante arraigada.
+
+---
+
+# Arquitectura futura
+
+La arquitectura final prevista podría evolucionar hacia:
+
+```text
+                         ┌──────────────────────┐
+                         │       Usuario        │
+                         └──────────┬───────────┘
+                                    │
+                     ┌──────────────┴──────────────┐
+                     │                             │
+                     ▼                             ▼
+              Dashboard Web                 Visualización 3D
+                     │                             │
+                     └──────────────┬──────────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │     API / Backend    │
+                         └──────────┬───────────┘
+                                    │
+                ┌───────────────────┼───────────────────┐
+                │                   │                   │
+                ▼                   ▼                   ▼
+           Simulación          Telemetría          Base de datos
+                │
+        ┌───────┴────────┐
+        │                │
+        ▼                ▼
+   Dinámica          OpenMC
+   neutrónica
+        │
+        ▼
+   Modelo térmico
+        │
+        ▼
+   Planta nuclear
+        │
+        ▲
+        │
+   Jarvis / AI
+        │
+        ▼
+   Análisis y supervisión
+```
+
+Esta arquitectura permitirá que el proyecto evolucione desde una aplicación web académica hacia una plataforma de simulación científica mucho más completa.
+
+---
+
+# Filosofía del proyecto
+
+El proyecto se desarrolla siguiendo una filosofía incremental:
+
+```text
+Modelo sencillo
+      ↓
+Modelo verificable
+      ↓
+Modelo integrado
+      ↓
+Modelo validado
+      ↓
+Modelo más realista
+      ↓
+Visualización
+      ↓
+Inteligencia artificial
+```
+
+No se pretende comenzar directamente con una simulación nuclear industrial completa.
+
+Primero se busca construir una base:
+
+- Comprensible.
+- Probable.
+- Testeable.
+- Modular.
+- Reproducible.
+- Segura.
+- Extensible.
+
+A partir de esa base podrán incorporarse modelos físicos más complejos.
+
+---
+
+# Tecnologías
+
+## Backend
+
+- Python
+- Flask
+- Gunicorn
+
+## Simulación
+
+- OpenMC
+- Modelos de cinética puntual
+- Modelos térmicos
+- Modelos simplificados de ciclo de potencia
+
+## Base de datos
+
+- MySQL
+
+## Frontend
+
+- HTML
+- CSS
+- JavaScript
+- Chart.js
+
+## Infraestructura
+
+- Linux
+- Nginx
+- systemd
+- UFW
+- SSH
+
+## Testing
+
+- pytest
+
+## Futuras tecnologías
+
+- Jarvis / OpenJarvis
+- C++
+- Motor de visualización 3D
+- APIs de comunicación entre simulación y visualización
+- Herramientas adicionales de IA y análisis científico
+
+---
+
+# Advertencia sobre el modelo físico
+
+Este proyecto tiene finalidad **académica y experimental**.
+
+Los modelos utilizados actualmente son simplificaciones y **no representan una central nuclear comercial ni deben utilizarse para operar, controlar o evaluar instalaciones nucleares reales**.
+
+Los resultados de OpenMC, dinámica neutrónica, transferencia térmica y control deben interpretarse dentro de las hipótesis y aproximaciones implementadas en el proyecto.
+
+La evolución futura del proyecto buscará mejorar progresivamente el realismo físico y documentar las hipótesis utilizadas.
+
+---
+
+# Autor
+
+**vvvrome**
+
+Proyecto académico orientado a:
+
+- Administración de Sistemas Informáticos en Red.
+- Física.
+- Energía nuclear.
+- Simulación científica.
+- Programación.
+- Ciberseguridad.
+- Inteligencia artificial.
+- Computación de alto rendimiento.
+- Visualización científica.
+
+---
+
+# Estado del proyecto
+
+```text
+┌──────────────────────────────────────────┐
+│          PROYECTO NUCLEAR                │
+├──────────────────────────────────────────┤
+│ Simulación reactor        █████████░  V1 │
+│ OpenMC                    ████████░░  V1 │
+│ Dinámica neutrónica       ████████░░  V1 │
+│ Control reactor           ████████░░  V1 │
+│ Telemetría                █████████░  V1 │
+│ Dashboard                 █████████░  V1 │
+│ Base de datos             █████████░  V1 │
+│ Tests                     ██████████  V1 │
+│ Infraestructura           █████████░  V1 │
+│ Jarvis / AI               ██░░░░░░░░ Future│
+│ Visualización 3D          █░░░░░░░░░ Future│
+└──────────────────────────────────────────┘
+```
+
+El objetivo inmediato es consolidar la **V1.0**, validar y documentar correctamente la simulación y, posteriormente, comenzar la integración progresiva de **Jarvis/OpenJarvis**.
+
+La visualización 3D en C++ queda como una fase posterior, una vez que el núcleo de simulación y la arquitectura de comunicación estén suficientemente estabilizados.
