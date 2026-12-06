@@ -12,6 +12,7 @@ def test_emergency_system_starts_inactive():
 
     assert state.active is False
     assert state.cooling_active is False
+    assert state.reactor_scrammed is False
 
 
 def test_activate_emergency_scrams_reactor():

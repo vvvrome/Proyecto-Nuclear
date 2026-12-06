@@ -112,6 +112,54 @@ def test_critical_has_priority_over_warning():
     assert assessment.results["Primary Pressure"] == "critical"
 
 
+def test_critical_has_priority_over_invalid_measurements():
+    system = SafetySystem()
+    system.add_limit(
+        SafetyLimit(name="Core Temperature", warning=650.0, critical=700.0)
+    )
+    system.add_limit(
+        SafetyLimit(name="Primary Pressure", warning=100.0, critical=150.0)
+    )
+
+    assessment = system.evaluate(
+        {"Core Temperature": float("nan"), "Primary Pressure": 160.0}
+    )
+
+    assert assessment.overall_status == "critical"
+    assert assessment.results["Core Temperature"] == "invalid"
+    assert assessment.results["Primary Pressure"] == "critical"
+
+
+def test_invalid_has_priority_over_warning_when_no_critical_exists():
+    system = SafetySystem()
+    system.add_limit(
+        SafetyLimit(name="Core Temperature", warning=650.0, critical=700.0)
+    )
+    system.add_limit(
+        SafetyLimit(name="Primary Pressure", warning=100.0, critical=150.0)
+    )
+
+    assessment = system.evaluate(
+        {"Core Temperature": 675.0, "Primary Pressure": float("inf")}
+    )
+
+    assert assessment.overall_status == "invalid"
+    assert assessment.results["Core Temperature"] == "warning"
+    assert assessment.results["Primary Pressure"] == "invalid"
+
+
+def test_missing_safety_value_is_classified_as_invalid():
+    system = SafetySystem()
+    system.add_limit(
+        SafetyLimit(name="Core Temperature", warning=650.0, critical=700.0)
+    )
+
+    assessment = system.evaluate({})
+
+    assert assessment.overall_status == "invalid"
+    assert assessment.results["Core Temperature"] == "invalid"
+
+
 def test_multiple_normal_values():
     system = SafetySystem()
 
@@ -162,7 +210,7 @@ def test_duplicate_limit_is_rejected():
         )
 
 
-def test_missing_value_is_rejected():
+def test_missing_value_is_classified_invalid():
     system = SafetySystem()
 
     system.add_limit(
@@ -173,8 +221,10 @@ def test_missing_value_is_rejected():
         )
     )
 
-    with pytest.raises(KeyError):
-        system.evaluate({})
+    assessment = system.evaluate({})
+
+    assert assessment.overall_status == "invalid"
+    assert assessment.results["Core Temperature"] == "invalid"
 
 
 def test_assessment_contains_all_results():

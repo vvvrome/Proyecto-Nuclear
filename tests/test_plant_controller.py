@@ -145,6 +145,7 @@ def test_plant_simulation_scram_controls_reactor_dynamics():
 
     reactor = Reactor(rated_power_mw=3000)
     dynamics = ReactorDynamics(rated_power_mw=3000)
+    reactor.set_power_fraction(1.0)
     thermal_model = ThermalModel()
 
     controller = PlantController(
@@ -176,6 +177,7 @@ def test_plant_simulation_reset_restores_controller_state():
 
     reactor = Reactor(rated_power_mw=3000)
     dynamics = ReactorDynamics(rated_power_mw=3000)
+    reactor.set_power_fraction(1.0)
 
     controller = PlantController(
         reactor=reactor,

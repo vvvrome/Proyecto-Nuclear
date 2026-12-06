@@ -57,6 +57,22 @@ class Reactor:
 
         self._power_fraction = float(fraction)
 
+    def _synchronize_power_fraction(self, fraction: float) -> None:
+        """Espeja la fracción dinámica sin imponer límites de consigna.
+
+        ReactorDynamics es la fuente de verdad durante la evolución temporal
+        y su modelo puede representar transitorios por encima de la potencia
+        nominal. Esta operación solo mantiene ambos snapshots alineados; las
+        órdenes de potencia del operador siguen usando ``set_power_fraction``.
+        """
+
+        if not math.isfinite(fraction) or fraction < 0.0:
+            raise ValueError(
+                "La fracción dinámica debe ser finita y no negativa."
+            )
+
+        self._power_fraction = float(fraction)
+
     def ramp_power(self, target_fraction: float, rate_per_s: float, dt_s: float) -> None:
         """Acerca progresivamente la potencia al objetivo."""
 
@@ -123,6 +139,10 @@ class Reactor:
         return self.state()
     
     def scram(self) -> None:
-        """Realiza un apagado rápido de emergencia del reactor."""
+        """Apaga este modelo aislado.
+
+        Las órdenes a nivel de planta deben pasar por ScramCoordinator, a
+        través de PlantController o SafetyController, para sincronizar modelos.
+        """
 
         self._power_fraction = 0.0

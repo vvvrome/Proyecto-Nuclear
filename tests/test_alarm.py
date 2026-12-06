@@ -27,6 +27,16 @@ def test_alarm_can_be_inactive():
     assert alarm.active is False
 
 
+def test_alarm_accepts_invalid_measurement_severity():
+    alarm = Alarm(
+        name="Core Temperature",
+        severity="invalid",
+        message="The measurement is invalid.",
+    )
+
+    assert alarm.severity == "invalid"
+
+
 def test_empty_name_is_rejected():
     with pytest.raises(ValueError):
         Alarm(

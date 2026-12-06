@@ -212,6 +212,22 @@ def test_invalid_inputs_are_rejected():
     with pytest.raises(ValueError):
         dynamics.set_external_reactivity(math.nan)
 
+
+@pytest.mark.parametrize("initial_fraction", [0.0, 0.4, 1.0])
+def test_reset_restores_configured_initial_power_after_scram(initial_fraction):
+    dynamics = ReactorDynamics(
+        rated_power_mw=100.0,
+        initial_power_fraction=initial_fraction,
+    )
+    dynamics.scram()
+
+    state = dynamics.reset()
+
+    assert state.power_fraction == pytest.approx(initial_fraction)
+    assert state.power_mw == pytest.approx(100.0 * initial_fraction)
+    assert state.neutron_population == pytest.approx(initial_fraction)
+
+
 def test_control_reactivity_is_inittialy_zero():
     dynamics = ReactorDynamics(rated_power_mw=100.0)
 

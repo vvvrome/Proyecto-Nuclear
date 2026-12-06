@@ -71,10 +71,14 @@ def create_dynamics(
     )
 
 
+def create_reactor() -> Reactor:
+    reactor = Reactor(rated_power_mw=100.0)
+    reactor.set_power_fraction(1.0)
+    return reactor
+
+
 def test_plant_can_use_reactor_dynamics():
-    reactor = Reactor(
-        rated_power_mw=100.0,
-    )
+    reactor = create_reactor()
 
     thermal = ThermalModel()
 
@@ -102,9 +106,7 @@ def test_plant_can_use_reactor_dynamics():
 
 
 def test_plant_uses_dynamic_power():
-    reactor = Reactor(
-        rated_power_mw=100.0,
-    )
+    reactor = create_reactor()
 
     dynamics = create_dynamics()
 
@@ -125,9 +127,7 @@ def test_plant_uses_dynamic_power():
 
 
 def test_plant_reports_temperature_feedback():
-    reactor = Reactor(
-        rated_power_mw=100.0,
-    )
+    reactor = create_reactor()
 
     dynamics = create_dynamics(
         initial_temperature_k=583.15,
@@ -150,9 +150,7 @@ def test_plant_reports_temperature_feedback():
 
 
 def test_plant_combines_external_and_temperature_reactivity():
-    reactor = Reactor(
-        rated_power_mw=100.0,
-    )
+    reactor = create_reactor()
 
     dynamics = create_dynamics(
         initial_temperature_k=583.15,
@@ -184,9 +182,7 @@ def test_plant_combines_external_and_temperature_reactivity():
 
 
 def test_plant_integrates_dynamic_reactor_with_power_cycle():
-    reactor = Reactor(
-        rated_power_mw=100.0,
-    )
+    reactor = create_reactor()
 
     dynamics = create_dynamics()
 
@@ -211,9 +207,7 @@ def test_plant_integrates_dynamic_reactor_with_power_cycle():
 
 
 def test_positive_reactivity_increases_electrical_power():
-    reactor = Reactor(
-        rated_power_mw=100.0,
-    )
+    reactor = create_reactor()
 
     dynamics = create_dynamics()
 
@@ -243,9 +237,7 @@ def test_positive_reactivity_increases_electrical_power():
 
 
 def test_dynamic_plant_keeps_temperature_stable_when_heat_is_balanced():
-    reactor = Reactor(
-        rated_power_mw=100.0,
-    )
+    reactor = create_reactor()
 
     dynamics = create_dynamics()
 
@@ -271,9 +263,7 @@ def test_dynamic_plant_keeps_temperature_stable_when_heat_is_balanced():
 
 
 def test_dynamic_plant_heats_when_removed_heat_is_insufficient():
-    reactor = Reactor(
-        rated_power_mw=100.0,
-    )
+    reactor = create_reactor()
 
     dynamics = create_dynamics()
 
@@ -298,9 +288,7 @@ def test_dynamic_plant_heats_when_removed_heat_is_insufficient():
 
 
 def test_dynamic_plant_scram_reduces_neutron_population():
-    reactor = Reactor(
-        rated_power_mw=100.0,
-    )
+    reactor = create_reactor()
 
     dynamics = create_dynamics()
 

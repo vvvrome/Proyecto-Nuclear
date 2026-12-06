@@ -33,6 +33,18 @@ def test_incident_can_be_resolved():
     assert incident.status == "resolved"
 
 
+def test_incident_accepts_invalid_measurement_severity():
+    incident = Incident(
+        timestamp_s=1.0,
+        name="Core Temperature",
+        severity="invalid",
+        message="The measurement is invalid.",
+        source="SafetySystem",
+    )
+
+    assert incident.severity == "invalid"
+
+
 def test_incident_is_immutable():
     incident = Incident(
         timestamp_s=10.0,

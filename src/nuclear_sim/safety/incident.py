@@ -23,9 +23,9 @@ class Incident:
                 "El nombre del incidente no puede estar vacío."
             )
 
-        if self.severity not in {"warning", "critical"}:
+        if self.severity not in {"warning", "critical", "invalid"}:
             raise ValueError(
-                "La severidad debe ser 'warning' o 'critical'."
+                "La severidad debe ser 'warning', 'critical' o 'invalid'."
             )
 
         if not self.message:

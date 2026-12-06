@@ -5,14 +5,22 @@ from nuclear_sim.safety.limits import SafetyLimit
 
 @dataclass(frozen=True)
 class SafetyAssessment:
-    """Resultado de la evaluación de seguridad."""
+    """Resultado por variable y estado agregado.
+
+    Precedencia agregada: critical, invalid, warning, normal. Una variable
+    inválida no oculta una condición crítica válida.
+    """
 
     overall_status: str
     results: dict[str, str]
 
 
 class SafetySystem:
-    """Gestiona los límites de seguridad de la planta."""
+    """Gestiona límites y datos inválidos sin convertirlos en mediciones.
+
+    Las claves ausentes y los valores presentes pero inválidos se clasifican
+    como ``invalid``; nunca se sustituyen por mediciones ficticias.
+    """
 
     def __init__(self) -> None:
         self._limits: dict[str, SafetyLimit] = {}
@@ -27,21 +35,21 @@ class SafetySystem:
 
         self._limits[limit.name] = limit
 
-    def evaluate(self, values: dict[str, float]) -> SafetyAssessment:
+    def evaluate(self, values: dict[str, object]) -> SafetyAssessment:
         """Evalúa todas las variables de seguridad."""
 
         results: dict[str, str] = {}
 
         for name, limit in self._limits.items():
             if name not in values:
-                raise KeyError(
-                    f"No se ha proporcionado un valor para '{name}'."
-                )
-
-            results[name] = limit.evaluate(values[name])
+                results[name] = "invalid"
+            else:
+                results[name] = limit.evaluate(values[name])
 
         if "critical" in results.values():
             overall_status = "critical"
+        elif "invalid" in results.values():
+            overall_status = "invalid"
         elif "warning" in results.values():
             overall_status = "warning"
         else:

@@ -34,13 +34,14 @@ class ReactorKinetics:
 
         if (
             not math.isfinite(initial_power_fraction)
-            or not 0.0 < initial_power_fraction <= 1.0
+            or not 0.0 <= initial_power_fraction <= 1.0
         ):
             raise ValueError(
                 "La fracción de potencia inicial debe estar entre 0 y 1."
             )
 
         self.rated_power_mw = float(rated_power_mw)
+        self.initial_power_fraction = float(initial_power_fraction)
 
         self.point_kinetics = (
             point_kinetics
@@ -184,9 +185,7 @@ class ReactorKinetics:
         self._reactivity = 0.0
 
         self._neutron_population = self._power_fraction = (
-            self._power_fraction
-            if self._power_fraction > 0.0
-            else 1.0
+            self.initial_power_fraction
         )
 
         self._precursor_population = (

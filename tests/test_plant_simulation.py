@@ -593,6 +593,7 @@ def test_scram_removes_electrical_generation():
 
 def test_external_reactivity_is_propagated_through_plant_simulation():
     reactor = Reactor(rated_power_mw=3000)
+    reactor.set_power_fraction(1.0)
 
     dynamics = ReactorDynamics(
         rated_power_mw=3000,
@@ -806,6 +807,7 @@ def test_controller_scram_updates_instrumentation_after_simulation_step():
 
 def test_controller_updates_dynamic_reactivity_during_step():
     reactor = Reactor(rated_power_mw=3000)
+    reactor.set_power_fraction(1.0)
     dynamics = ReactorDynamics(rated_power_mw=3000)
 
     controller = PlantController(
@@ -848,6 +850,7 @@ def test_controller_updates_dynamic_reactivity_during_step():
 
 def test_dynamic_controller_reacts_to_power_changes():
     reactor = Reactor(rated_power_mw=3000)
+    reactor.set_power_fraction(1.0)
     dynamics = ReactorDynamics(rated_power_mw=3000)
 
     controller = PlantController(
@@ -885,6 +888,7 @@ def test_dynamic_controller_reacts_to_power_changes():
 
 def test_dynamic_controller_converges_towards_target_power():
     reactor = Reactor(rated_power_mw=3000)
+    reactor.set_power_fraction(1.0)
     dynamics = ReactorDynamics(rated_power_mw=3000)
 
     controller = PlantController(
@@ -929,6 +933,7 @@ def test_dynamic_controller_converges_towards_target_power():
 
 def test_dynamic_controller_stabilizes_near_target_power():
     reactor = Reactor(rated_power_mw=3000)
+    reactor.set_power_fraction(1.0)
     dynamics = ReactorDynamics(rated_power_mw=3000)
 
     controller = PlantController(
@@ -962,6 +967,7 @@ def test_dynamic_controller_stabilizes_near_target_power():
 
 def test_dynamic_controller_power_evolution():
     reactor = Reactor(rated_power_mw=3000)
+    reactor.set_power_fraction(1.0)
     dynamics = ReactorDynamics(rated_power_mw=3000)
 
     controller = PlantController(

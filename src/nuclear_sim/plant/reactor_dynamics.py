@@ -59,7 +59,7 @@ class ReactorDynamics:
 
         if (
             not math.isfinite(initial_power_fraction)
-            or not 0.0 < initial_power_fraction <= 1.0
+            or not 0.0 <= initial_power_fraction <= 1.0
         ):
             raise ValueError(
                 "La fracción de potencia inicial debe estar entre 0 y 1."
@@ -72,6 +72,15 @@ class ReactorDynamics:
                 rated_power_mw=rated_power_mw,
                 initial_power_fraction=initial_power_fraction,
             )
+        )
+        if self.reactor_kinetics.rated_power_mw != rated_power_mw:
+            raise ValueError(
+                "ReactorKinetics debe tener la misma potencia nominal "
+                "que ReactorDynamics."
+            )
+        self.rated_power_mw = self.reactor_kinetics.rated_power_mw
+        self.initial_power_fraction = (
+            self.reactor_kinetics.initial_power_fraction
         )
 
         self.thermal_model = (
@@ -273,7 +282,11 @@ class ReactorDynamics:
         )
 
     def reset(self) -> ReactorDynamicsState:
-        """Restaura la dinámica del reactor a sus condiciones iniciales."""
+        """Restaura solo este modelo a su configuración inicial.
+
+        Para sincronizar Reactor y liberar un enclavamiento, use el reset de
+        PlantSimulation o PlantController.
+        """
 
         self.reactor_kinetics.reset()
         self.thermal_model.reset()

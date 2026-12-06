@@ -157,6 +157,31 @@ def test_repeated_condition_does_not_create_duplicate_incident():
     )
 
 
+def test_active_warning_incident_escalates_to_critical():
+    _, integration = create_integration()
+
+    warning_state = integration.evaluate(
+        {
+            "Core Temperature": 750.0,
+            "Primary Pressure": 100.0,
+        },
+        timestamp_s=1.0,
+    )
+    critical_state = integration.evaluate(
+        {
+            "Core Temperature": 850.0,
+            "Primary Pressure": 100.0,
+        },
+        timestamp_s=2.0,
+    )
+
+    assert warning_state.incidents[0].severity == "warning"
+    assert [
+        (incident.severity, incident.status)
+        for incident in critical_state.incidents
+    ] == [("warning", "resolved"), ("critical", "open")]
+
+
 def test_incident_is_resolved_when_condition_returns_to_normal():
     reactor, integration = create_integration()
 
