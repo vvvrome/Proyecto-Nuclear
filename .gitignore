@@ -129,3 +129,9 @@ test_open_loop_kinetics.txt
 test_positive_reactivity*.txt
 test_reactivity.txt
 test_recovery.txt
+
+# ==============================
+# Generated audit reports
+# ==============================
+
+audit/
