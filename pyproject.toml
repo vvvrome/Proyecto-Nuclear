@@ -2,6 +2,7 @@
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
+
 [project]
 name = "nuclear-sim"
 version = "0.1.0"
@@ -17,19 +18,26 @@ dependencies = [
     "python-dotenv",
 ]
 
+
 [project.optional-dependencies]
 dev = [
     "pytest",
 ]
 
+
+
 server = [
     "gunicorn",
-]
+ ]
+
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
+
+
 [tool.pytest.ini_options]
+
 markers = [
     "integration: tests que requieren una base de datos MySQL real",
 ]
