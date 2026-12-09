@@ -655,7 +655,22 @@ Objetivo:
 
 Construir una plataforma estable de simulación y monitorización.
 
-### Estado
+### Estado: estable y cerrada
+
+La V1.0 ha completado la implementación prevista y ha sido validada mediante pruebas automatizadas y una prueba funcional end-to-end.
+
+Validación final:
+
+- 767 tests automatizados superados.
+- 49 comprobaciones de auditoría PASS.
+- 0 WARN.
+- 0 FAIL.
+- Dashboard operativo mediante Nginx + Flask/Gunicorn.
+- Simulación dinámica operativa.
+- Integración OpenMC operativa.
+- Telemetría y SCRAM validados desde la interfaz web.
+
+### Funcionalidades completadas
 
 - [x] Arquitectura Flask.
 - [x] MySQL.
@@ -670,11 +685,17 @@ Construir una plataforma estable de simulación y monitorización.
 - [x] Telemetría.
 - [x] Dashboard.
 - [x] Gráficas.
-- [x] Persistencia.
+- [x] Persistencia mediante `SimulationRecorder` y `MySQLRepository`.
 - [x] Tests automatizados.
 - [x] Despliegue con Gunicorn.
 - [x] Nginx.
 - [x] Seguridad básica de infraestructura.
+
+### Alcance de la persistencia en V1.0
+
+La persistencia de ejecuciones y telemetría está implementada mediante `SimulationRecorder` y `MySQLRepository`.
+
+La interfaz web de V1.0 utiliza directamente `PlantSimulation` y `TelemetryCollector`. La integración del `SimulationRecorder` con las rutas web para asociar automáticamente cada sesión del dashboard a una ejecución persistida queda como evolución posterior de V1.x.
 
 ---
 
