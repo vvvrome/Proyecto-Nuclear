@@ -370,8 +370,6 @@ class PlantSimulation(PlantCompositionBound):
         else:
             self._calculate_initial_power_cycle()
 
-        # Ownership is committed only after all initialization, safety
-        # evaluation, and initial publication have completed successfully.
         self._bind_composition_graph()
 
     @staticmethod
